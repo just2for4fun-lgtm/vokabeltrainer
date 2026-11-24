@@ -1,0 +1,80 @@
+/* Wiederverwendbare Bausteine: Karte, Statistik-Kachel, Chips, Buttons,
+   Segmented Control, Fortschrittsbalken, Eingabefelder, Banner, Toast. */
+.card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px;}
+
+/* Statistik */
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+.stat{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 10px; text-align:center;}
+.stat b{display:block; font-family:var(--font-display); font-size:1.5rem; font-variant-numeric:tabular-nums;}
+.stat span{font-size:.72rem; color:var(--muted);}
+
+/* Deck-Gruppen mit Kategorie-Chips */
+.deck-groups{display:flex; flex-direction:column; gap:16px;}
+.group{display:flex; flex-direction:column; gap:8px;}
+.group-head{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+.group-head h2{font-size:1rem;}
+.group-actions{display:flex; gap:6px; flex:none;}
+.linklike{background:none; border:none; color:var(--accent); font:inherit; font-size:.78rem; font-weight:600; padding:4px 2px; cursor:pointer;}
+.chiprow{display:flex; flex-wrap:wrap; gap:7px;}
+.chip{
+  display:flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--surface-2);
+  color:var(--ink); border-radius:999px; padding:7px 12px; font:inherit; font-size:.84rem; cursor:pointer;
+  min-width:0;
+}
+.chip b{font-variant-numeric:tabular-nums; font-weight:600;}
+.chip small{color:var(--muted); font-size:.78rem;}
+.chip.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+.chip.on small{color:var(--accent-ink); opacity:.8;}
+.chip .due-dot{width:7px; height:7px; border-radius:50%; background:var(--bad); flex:none;}
+.chip.on .due-dot{background:var(--accent-ink);}
+
+/* Buttons */
+.btn{
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  border:none; border-radius:var(--radius); padding:14px 16px; font:inherit; font-weight:700;
+  cursor:pointer; width:100%; font-size:.98rem;
+}
+.btn-primary{background:var(--accent); color:var(--accent-ink);}
+.btn-secondary{background:var(--surface-2); color:var(--ink); border:1px solid var(--border);}
+.btn-danger{background:var(--bad-bg); color:var(--bad); border:1px solid var(--bad);}
+.btn:disabled{opacity:.45; cursor:not-allowed;}
+.btn-small{padding:10px 12px; font-size:.86rem;}
+.btn-inline{width:auto; padding:12px 18px;}
+.btn-row{display:flex; gap:10px;}
+.btn-row .btn{flex:1;}
+
+/* Segmented Control */
+.segmented{display:flex; background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:3px; gap:3px;}
+.segmented button{flex:1; border:none; background:none; color:var(--muted); font:inherit; font-weight:600; font-size:.82rem; padding:8px 6px; border-radius:999px; cursor:pointer;}
+.segmented button.on{background:var(--accent); color:var(--accent-ink);}
+.settings-row{display:flex; flex-direction:column; gap:6px;}
+.settings-row > label{font-size:.78rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.03em;}
+
+/* Fortschritt */
+.progressbar{height:6px; background:var(--surface-2); border-radius:999px; overflow:hidden;}
+.progressbar > i{display:block; height:100%; background:var(--accent); border-radius:999px; transition:width .2s ease;}
+.session-progress{display:flex; align-items:center; justify-content:space-between; font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums;}
+
+/* Eingabefelder (16px Schrift verhindert Auto-Zoom auf iOS) */
+.input-row{display:flex; gap:8px;}
+input[type=text], select{
+  min-width:0; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); color:var(--ink);
+  padding:12px 14px; font:inherit; font-size:1rem;
+}
+.input-row input{flex:1;}
+input[type=text]:focus, select:focus{outline:2px solid var(--accent); outline-offset:1px;}
+
+.verdict{display:flex; align-items:center; gap:8px; border-radius:10px; padding:10px 12px; font-weight:600; font-size:.92rem; margin-top:10px;}
+.verdict.correct{background:var(--good-bg); color:var(--good);}
+.verdict.wrong{background:var(--bad-bg); color:var(--bad);}
+.verdict.info{background:var(--warn-bg); color:var(--warn);}
+
+/* Banner (Update) und Toast (kurze Meldungen) */
+.banner{display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--warn-bg); color:var(--warn); border-radius:10px; padding:8px 12px; font-size:.88rem; font-weight:600;}
+.banner .linklike{color:inherit; text-decoration:underline; font-size:.88rem;}
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%);
+  top:max(14px, calc(env(safe-area-inset-top,0px) + 8px));
+  max-width:min(520px, calc(100% - 32px)); background:var(--ink); color:var(--bg);
+  padding:10px 16px; border-radius:12px; font-size:.9rem; box-shadow:0 6px 24px rgba(0,0,0,.2); z-index:10;
+}

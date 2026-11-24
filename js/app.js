@@ -1,0 +1,118 @@
+/* Einstiegspunkt: lädt Decks, baut den Katalog und verdrahtet alle Ansichten.
+
+   Modulübersicht
+   ├─ core/algorithm.js     Wiederholungsalgorithmus (unverändert übernommen)
+   ├─ core/answer-check.js  Freitext-Prüfung
+   ├─ core/catalog.js       App-Zustand + Abfragen (fällig/neu/gelernt)
+   ├─ data/csv-parser.js    CSV lesen (Trennzeichen/Kodierung automatisch)
+   ├─ data/deck-model.js    CSV-Tabelle → Deck/Karten, Spaltenerkennung, Beschriftungen
+   ├─ data/builtin-decks.js mitgelieferte Decks aus decks/decks.json
+   ├─ data/deck-store.js    eigene Decks in IndexedDB
+   ├─ data/storage.js       Fortschritt/Einstellungen in localStorage
+   ├─ data/backup.js        Sicherung als JSON
+   ├─ ui/*.js               Ansichten (Start, Einstufung, Lernen/Fertig, Import, Verwaltung)
+   └─ pwa.js                Service Worker / Update-Hinweis */
+
+import { Catalog } from './core/catalog.js';
+import { loadBuiltinDecks } from './data/builtin-decks.js';
+import * as deckStore from './data/deck-store.js';
+import { requestPersistentStorage, saveProgress, saveSettings, loadProgress, loadSettings } from './data/storage.js';
+import { createBackup, parseBackup, backupFileName } from './data/backup.js';
+import { $, showView, onBack, toast, currentView } from './ui/dom.js';
+import { createStartView } from './ui/start-view.js';
+import { createAssessView } from './ui/assess-view.js';
+import { createLearnView } from './ui/learn-view.js';
+import { createImportView } from './ui/import-view.js';
+import { createManagePanel } from './ui/manage-panel.js';
+import { registerServiceWorker, getSwVersion, isStandalone } from './pwa.js';
+
+const catalog = new Catalog();
+let builtinDecks = [];
+
+async function reloadDecks(){
+  const userDecks = await deckStore.getAllUserDecks();
+  userDecks.sort((a, b) => (a.importedAt || 0) - (b.importedAt || 0));
+  catalog.setDecks([...builtinDecks, ...userDecks]);
+}
+
+function goHome(){
+  startView.render();
+  managePanel.render();
+  showView('start');
+}
+
+const startView = createStartView(catalog, {
+  onAssess: () => assessView.start(),
+  onLearn: () => learnView.start()
+});
+const assessView = createAssessView(catalog, { onExit: goHome });
+const learnView = createLearnView(catalog, { onExit: goHome });
+
+const importView = createImportView(catalog, {
+  onCancel: goHome,
+  onSaved: async deck => {
+    const replaced = catalog.deckById.has(deck.id);
+    await deckStore.saveUserDeck(deck);
+    await reloadDecks();
+    goHome();
+    toast('„' + deck.name + '“ ' + (replaced ? 'aktualisiert' : 'hinzugefügt') + ': ' + deck.cards.length + ' Vokabeln');
+  }
+});
+
+const managePanel = createManagePanel(catalog, {
+  onImportFile: (name, buffer) => importView.open(name, buffer),
+  onDeleteDeck: async deck => {
+    await deckStore.deleteUserDeck(deck.id);
+    catalog.forgetDeckProgress(deck.id);
+    await reloadDecks();
+    goHome();
+    toast('„' + deck.name + '“ gelöscht');
+  },
+  onBackupSave: async () => {
+    const userDecks = await deckStore.getAllUserDecks();
+    const data = createBackup({ progress: catalog.progress, settings: catalog.settings, userDecks });
+    return { fileName: backupFileName(), text: JSON.stringify(data) };
+  },
+  onBackupLoad: async text => {
+    const data = parseBackup(text);
+    await deckStore.replaceAllUserDecks(data.userDecks);
+    saveProgress(data.progress);
+    saveSettings(data.settings);
+    catalog.progress = loadProgress();
+    catalog.settings = loadSettings();
+    await reloadDecks();
+    goHome();
+    toast('Sicherung geladen');
+  }
+});
+
+// Zurück-Taste (Android/Geste) führt aus jeder Ansicht zur Übersicht
+onBack(() => goHome());
+
+async function boot(){
+  try {
+    builtinDecks = await loadBuiltinDecks();
+  } catch (err) {
+    console.error(err);
+    builtinDecks = [];
+    toast('Mitgelieferte Vokabeln konnten nicht geladen werden.', 5000);
+  }
+  await reloadDecks();
+  goHome();
+
+  const persisted = await requestPersistentStorage();
+  const idbOk = await deckStore.isPersistent();
+  $('storageNote').textContent =
+    'Alle Daten bleiben nur auf diesem Gerät. ' +
+    (idbOk ? '' : 'Achtung: eigene Decks können hier nicht dauerhaft gespeichert werden (Privatmodus?). ') +
+    (persisted ? 'Dauerhafte Speicherung ist aktiv.' : 'Tipp: Als App installiert ist der Speicher am sichersten.');
+}
+
+boot();
+registerServiceWorker().then(async () => {
+  const v = await getSwVersion();
+  $('versionNote').textContent = 'Version ' + (v || '–') + (isStandalone() ? ' · als App gestartet' : '');
+});
+
+// für Tests/Fehlersuche in der Konsole erreichbar
+window.__vt = { catalog, reloadDecks, currentView };

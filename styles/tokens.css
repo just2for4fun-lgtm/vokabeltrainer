@@ -1,0 +1,34 @@
+/* Design-Tokens: Farben hell/dunkel (automatisch nach Systemeinstellung),
+   unverändert aus der bisherigen App. data-theme="light|dark" erzwingt ein Thema. */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --surface-2:#f4f6f8;
+  --ink:#1b222c; --muted:#5c6673; --border:#d7dde3;
+  --accent:#35587a; --accent-ink:#ffffff;
+  --good:#2f7a4f; --good-bg:#e4f3ea;
+  --bad:#b23b2e; --bad-bg:#fbe8e5;
+  --warn:#a3720f; --warn-bg:#f8edd9;
+  --radius:14px;
+  --font-body:'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display:'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11151b; --surface:#1a2029; --surface-2:#20272f;
+    --ink:#e9edf2; --muted:#9aa5b1; --border:#2d3640;
+    --accent:#6f9cc4; --accent-ink:#0e1621;
+    --good:#6fd19a; --good-bg:#163424;
+    --bad:#e59086; --bad-bg:#3a1f1b;
+    --warn:#e3bb63; --warn-bg:#3a2e14;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11151b; --surface:#1a2029; --surface-2:#20272f;
+  --ink:#e9edf2; --muted:#9aa5b1; --border:#2d3640;
+  --accent:#6f9cc4; --accent-ink:#0e1621;
+  --good:#6fd19a; --good-bg:#163424;
+  --bad:#e59086; --bad-bg:#3a1f1b;
+  --warn:#e3bb63; --warn-bg:#3a2e14;
+  color-scheme: dark;
+}

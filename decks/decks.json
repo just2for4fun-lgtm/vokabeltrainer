@@ -1,0 +1,16 @@
+[
+  {
+    "id": "lektion",
+    "file": "Vokabeln_Lektion_1-36_korrigiert.csv",
+    "name": "Lateinbuch",
+    "shortName": "Lektion",
+    "categoryColumn": "Lektion"
+  },
+  {
+    "id": "basiswortschatz",
+    "file": "Basiswortschatz_Caesar_korrigiert.csv",
+    "name": "Basiswortschatz Caesar",
+    "shortName": "Basiswortschatz",
+    "categoryColumn": "Abschnitt"
+  }
+]

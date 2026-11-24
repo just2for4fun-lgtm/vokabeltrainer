@@ -1,0 +1,4 @@
+node_modules/
+tests/e2e/out/
+.claude/
+Auftrag_App-Ueberarbeitung.md

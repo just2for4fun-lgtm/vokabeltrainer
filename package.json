@@ -1,0 +1,14 @@
+{
+  "name": "vokabeltrainer",
+  "private": true,
+  "type": "module",
+  "description": "Latein-Vokabeltrainer als PWA. Kein Build-Schritt nötig; package.json dient nur den Tests.",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "serve": "node tools/serve.mjs 8080",
+    "e2e": "node tests/e2e/e2e.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.18.1"
+  }
+}

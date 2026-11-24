@@ -1,0 +1,82 @@
+/* Wiederholungsalgorithmus – 1:1 aus der bisherigen App übernommen
+   (Spezifikation Abschnitt 1.3, dort numerisch validiert). Bitte NICHT durch
+   einen Standard-Algorithmus (SM-2/Anki) ersetzen.
+
+   Eigenständiges Modul (kein Standard-SM-2):
+   - schnelles, auch exponentielles Wachstum bei mehreren Treffern in Folge
+   - drastischer Rückfall bei einem Fehler nach einem langen Intervall,
+     aber der zuvor erreichte Höchststand (peak) bleibt als Erinnerung erhalten
+   - während der Erholungsphase nach einem Fehler wächst das Intervall schneller
+     als normal, bis es wieder beim alten peak angekommen ist
+   - noch nicht gefestigte Vokabeln (kurzes Intervall) fallen bei einem Fehler
+     enger und ohne besondere Erholungsphase zurück
+
+   interval/peak in Tagen (Fließkomma erlaubt), due = Unix-Zeitstempel in ms.
+   Eine Vokabel ist fällig, wenn due <= Date.now(). */
+export const Algo = {
+  MAX_INTERVAL_DAYS: 365,
+  FAIL_THRESHOLD_DAYS: 7,   // ab hier gilt eine Vokabel als "langfristig gefestigt"
+  RECOVER_TARGET_FRACTION: 0.95,
+
+  freshState(){
+    return { interval: 0, peak: 0, streak: 0, recovering: false,
+             due: Date.now(), state: 'new', totalReviews: 0, totalCorrect: 0 };
+  },
+
+  /* Einstufung der initialen Lernrunde setzt den Startpunkt direkt,
+     statt bei 0 zu beginnen - das vorhandene Wissen fließt sofort ein. */
+  seedFromAssessment(st, rating){
+    if (rating === 'sure'){ st.interval = 28; st.peak = 28; st.streak = 1; }
+    else if (rating === 'unsure'){ st.interval = 3; st.peak = 3; st.streak = 0; }
+    else { st.interval = 0; st.peak = 0; st.streak = 0; }
+    st.recovering = false;
+    st.state = 'review';
+    st.due = Date.now() + st.interval*86400000;
+    return st;
+  },
+
+  growthFactor(streak){
+    return Math.min(1.5 + 0.15*streak, 3.5);
+  },
+  recoveryGrowthFactor(streak){
+    return Math.min(2.5 + 0.3*streak, 6);
+  },
+
+  applyAnswer(st, correct){
+    st.totalReviews++;
+    if (correct) st.totalCorrect++;
+
+    if (correct){
+      st.streak++;
+      if (st.recovering){
+        const factor = this.recoveryGrowthFactor(st.streak);
+        let next = st.interval * factor;
+        next = Math.min(next, st.peak);
+        st.interval = next;
+        if (st.interval >= st.peak*this.RECOVER_TARGET_FRACTION || st.streak >= 4){
+          st.recovering = false;
+        }
+      } else {
+        const factor = this.growthFactor(st.streak);
+        st.interval = Math.min(Math.max(st.interval,0.5) * factor, this.MAX_INTERVAL_DAYS);
+      }
+      st.peak = Math.max(st.peak, st.interval);
+      st.interval = Math.min(st.interval, this.MAX_INTERVAL_DAYS);
+    } else {
+      st.peak = Math.max(st.peak, st.interval);
+      if (st.interval >= this.FAIL_THRESHOLD_DAYS){
+        // langfristig beherrschte Vokabel: drastischer, aber nicht vollstaendiger Rueckfall
+        st.interval = 1;
+        st.recovering = true;
+      } else {
+        // noch nicht gefestigt: engmaschiger, keine Erholungsphase noetig
+        st.interval = 0;
+        st.recovering = false;
+      }
+      st.streak = 0;
+    }
+    st.state = 'review';
+    st.due = Date.now() + st.interval*86400000;
+    return st;
+  }
+};

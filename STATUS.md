@@ -84,3 +84,16 @@ tools/serve.mjs         lokaler Testserver
   Dafür gibt es „Doch anders bewerten“. Bei Bedarf lässt sie sich in `js/core/answer-check.js` abschalten
   (`allowTypo`).
 - Der Lernwortschatz (3. Quelle) fehlt noch. Er kann ohne Entwicklung per Import oder über `decks/decks.json` ergänzt werden.
+
+## Prüfung 25.11.2026 (Version 2.0.1)
+Unabhängige Code-Prüfung gegen die Spezifikation. Algorithmus ist zeichengleich mit Abschnitt 1.3 und wurde
+nicht verändert. Behoben:
+- Antwortprüfung: Teiltreffer in verneinten Bedeutungen zählten als richtig („wissen“ bei nescīre = „nicht wissen“,
+  „wollen“ bei nōlle, „iam“ bei nōn iam). Einzelne Funktionswörter („in“, „auf“, „mit“, „sein“) zählten als Teiltreffer.
+  Klammerteile sind jetzt optional („placet“ bei „(nōn) placet“). ß = ss, Makron als kombinierendes Zeichen.
+- CSV-Daten „ecce\!“, „salvē\!/salvēte\!“, „avē\!“, „valē\!/valēte\!“: Backslash wurde angezeigt, und die
+  Eingabe „salve“/„ave“/„vale“/„ecce“ (Deutsch→Latein) galt als falsch. Karten-IDs bleiben unverändert.
+- Übersicht zeigte nach Rückkehr aus dem Hintergrund veraltete Fällig-Zahlen („Lernen (0)“ gesperrt);
+  wird jetzt beim Zurückkehren und jede Minute neu berechnet.
+Tests: 31/31 (`npm test`), neu `tests/unit/review-fixes.test.js`, `tests/unit/catalog.test.js`;
+Simulation der Lernverläufe: `node tests/sim/simulation.mjs`.

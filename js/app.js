@@ -89,6 +89,17 @@ const managePanel = createManagePanel(catalog, {
 // Zurück-Taste (Android/Geste) führt aus jeder Ansicht zur Übersicht
 onBack(() => goHome());
 
+/* Fällig-Zahlen aktuell halten: Eine installierte App bleibt auf dem Handy oft
+   tagelang im Hintergrund offen. Ohne Neuberechnung zeigte die Übersicht beim
+   Zurückkehren noch die alten Zahlen ("Lernen (0)", Knopf gesperrt), obwohl
+   inzwischen Vokabeln fällig waren. */
+function refreshStartIfVisible(){
+  if (currentView() === 'start' && document.visibilityState === 'visible') startView.render();
+}
+document.addEventListener('visibilitychange', refreshStartIfVisible);
+window.addEventListener('pageshow', refreshStartIfVisible);
+setInterval(refreshStartIfVisible, 60000);
+
 async function boot(){
   try {
     builtinDecks = await loadBuiltinDecks();

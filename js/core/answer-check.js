@@ -15,7 +15,20 @@
    4. Richtung Latein→Deutsch: ein einzelner Tippfehler (Buchstabe falsch,
       fehlt, zu viel oder vertauscht) wird bei Wörtern ab 5 Buchstaben toleriert.
       Für Deutsch→Latein absichtlich NICHT, weil dort ein Buchstabe oft die
-      grammatische Form ändert (amicus/amica). */
+      grammatische Form ändert (amicus/amica).
+
+   Korrekturen aus der Prüfung vom 25.11.2026:
+   5. Teiltreffer, die die Bedeutung umkehren, zählen nicht mehr: "wissen" bei
+      "nicht wissen" (nescire), "wollen" bei "nicht wollen" (nolle), "iam" bei
+      "non iam". Exakte Treffer sind davon nicht betroffen.
+   6. Allein eingegebene Funktionswörter (Präpositionen, "und", "sein", "haben" …)
+      zählen nicht als Teiltreffer ("in" bei "in der Ferne", "sein" bei
+      "still sein"). Ist das Funktionswort selbst die Bedeutung ("in" bei
+      in = "in, an, auf"), bleibt es ein exakter Treffer.
+   7. Klammer-Inhalte sind optional: "placet" passt auf "(nōn) placet",
+      "sondern" auf "(„nicht ...“) sondern".
+   8. Normalisierung: Makron/Breve auch als kombinierendes Zeichen (zerlegte
+      Unicode-Eingabe), ß = ss, Backslash (aus "\!" in den CSVs) wird ignoriert. */
 
 export function stripMacra(s){
   return s.replace(/[āĀ]/g,'a').replace(/[ēĒ]/g,'e').replace(/[īĪ]/g,'i')
@@ -23,8 +36,10 @@ export function stripMacra(s){
 }
 
 export function normalize(s){
-  return stripMacra(String(s||'').toLowerCase())
-    .replace(/[.,;:!?()„“”"'\[\]]/g,' ')
+  const t = String(s||'').normalize('NFD').replace(/[\u0304\u0306]/g,'').normalize('NFC');
+  return stripMacra(t.toLowerCase())
+    .replace(/ß/g,'ss')
+    .replace(/[.,;:!?()„“”"'\[\]\\]/g,' ')
     .replace(/\s+/g,' ')
     .trim();
 }
@@ -57,8 +72,26 @@ const FILLERS = new Set([
   'zu','um'
 ]);
 
+/* Funktionswörter: allein eingegeben kein Teiltreffer (aber exakte Treffer bleiben).
+   Nur für die "nur Füllwörter"-Prüfung, NICHT für das Entfernen am Wortanfang
+   (sonst würde z. B. "wissen" auf "nicht wissen" passen). */
+const FUNCTION_WORDS = new Set([...FILLERS,
+  'in','im','ins','an','am','ans','auf','aus','bei','beim','mit','nach','von','vom','vor',
+  'über','unter','fur','für','gegen','durch','ohne','hinter','neben','zwischen','bis','seit',
+  'und','oder','aber','als','wie','so','auch','noch','schon','sehr','mehr','nur','dass','ob','wenn',
+  'nicht','kein','keine','sein','haben','werden','es','man',
+  'non'   // lateinisch: "non" allein ist kein Teiltreffer für "non iam"
+]);
+
+/* Verneinungen (deutsch und lateinisch, nach normalize()). */
+const NEGATIONS = new Set([
+  'nicht','nichts','kein','keine','keinen','keinem','keiner','keines','nie','niemals','niemand','weder',
+  'non','ne','nec','neque','haud','nemo','nihil','numquam','nullus'
+]);
+function hasNegation(norm){ return norm.split(' ').some(w => NEGATIONS.has(w)); }
+
 function isOnlyFillers(norm){
-  return norm.split(' ').every(w => FILLERS.has(w));
+  return norm.split(' ').every(w => FUNCTION_WORDS.has(w));
 }
 
 function stripLeadingFillers(norm){
@@ -89,11 +122,21 @@ export function editDistance(a, b, max = 2){
   return d[a.length][b.length];
 }
 
+/* Klammer-Inhalt ist optional: zusätzlich die Fassung ohne Klammerteil. */
+function withoutParens(list){
+  const out = [];
+  for (const c of list){
+    out.push(c);
+    if (/\(/.test(c)){ const v = c.replace(/\([^)]*\)/g, ' ').trim(); if (v) out.push(v); }
+  }
+  return out;
+}
+
 function candidatesFor(card, direction){
-  if (direction === 'l2d') return [card.deutsch, ...splitAlternatives(card.deutsch)];
+  if (direction === 'l2d') return withoutParens([card.deutsch, ...splitAlternatives(card.deutsch)]);
   let c = splitLatinAlternatives(card.latein);
   if (card.formen) c = c.concat(splitLatinAlternatives(card.formen.split(',')[0]));
-  return c;
+  return withoutParens(c);
 }
 
 /* Prüft einen einzelnen (normalisierten) Antwortteil gegen die Kandidaten.
@@ -102,9 +145,12 @@ function matchPart(userNorm, candNorms, allowTypo){
   if (!userNorm) return null;
   const fillerOnly = isOnlyFillers(userNorm);
   const userCore = stripLeadingFillers(userNorm);
+  const userNeg = hasNegation(userNorm);
+  // Teiltreffer in einer verneinten Bedeutung ohne eigene Verneinung = Gegenteil
+  const partialOk = cn => userNeg || !hasNegation(cn);
   for (const cn of candNorms){
     if (cn === userNorm) return 'exact';
-    if (!fillerOnly){
+    if (!fillerOnly && partialOk(cn)){
       const re = new RegExp('(^|\\s)'+escapeRegExp(userNorm)+'(\\s|$)');
       if (re.test(cn)) return 'exact';
       if (stripLeadingFillers(cn) === userCore) return 'exact';
@@ -112,6 +158,7 @@ function matchPart(userNorm, candNorms, allowTypo){
   }
   if (allowTypo && !fillerOnly && userCore.replace(/\s/g,'').length >= 5){
     for (const cn of candNorms){
+      if (!partialOk(cn)) continue;
       const cc = stripLeadingFillers(cn);
       if (cc.length >= 5 && editDistance(cc, userCore, 1) <= 1) return 'typo';
       // Tippfehler in einem einzelnen Wort innerhalb einer längeren Bedeutung

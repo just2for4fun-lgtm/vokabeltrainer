@@ -9,7 +9,7 @@
    WICHTIG beim Ändern von App-Dateien: VERSION erhöhen, sonst sehen bereits
    installierte Geräte die Änderung nicht. */
 
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 const APP_CACHE = 'vt-app-' + VERSION;
 const DECK_CACHE = 'vt-decks';
 

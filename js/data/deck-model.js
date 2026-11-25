@@ -63,6 +63,12 @@ function idKey(s){
 
 export const NO_CAT = '–';
 
+/* Manche CSVs (Markdown-Export) enthalten maskierte Satzzeichen wie "salvē\\!".
+   Für Anzeige und Antwortprüfung wird der Backslash entfernt. */
+export function unescapePunct(s){
+  return String(s || '').replace(/\\([!?.,;:()\[\]*_#+\-])/g, '$1');
+}
+
 /* Baut ein Deck aus geparsten CSV-Zeilen.
    opts: { id, name, shortName?, catIndex, mapping, headers, rows, builtin?, source? }
    Ergebnis: { deck, skipped } – skipped = Zeilen ohne Latein oder Deutsch */
@@ -76,12 +82,14 @@ export function buildDeck(opts){
   const seen = new Map();
   let skipped = 0;
   rows.forEach(r => {
-    const get = f => (mapping[f] >= 0 ? (r[mapping[f]] || '') : '').trim();
+    const raw = f => (mapping[f] >= 0 ? (r[mapping[f]] || '') : '').trim();
+    const get = f => unescapePunct(raw(f));
     const latein = get('latein');
     const deutsch = get('deutsch');
     if (!latein || !deutsch){ skipped++; return; }
     const cat = (catIndex >= 0 ? (r[catIndex] || '').trim() : '') || NO_CAT;
-    let cardId = id + ':' + cat + ':' + idKey(latein);
+    // ID aus dem Rohtext (mit evtl. "\!"), damit bereits gespeicherter Fortschritt gültig bleibt
+    let cardId = id + ':' + cat + ':' + idKey(raw('latein'));
     const n = (seen.get(cardId) || 0) + 1;
     seen.set(cardId, n);
     if (n > 1) cardId += '#' + n;

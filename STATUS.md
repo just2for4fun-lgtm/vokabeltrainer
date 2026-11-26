@@ -97,3 +97,19 @@ nicht verändert. Behoben:
   wird jetzt beim Zurückkehren und jede Minute neu berechnet.
 Tests: 31/31 (`npm test`), neu `tests/unit/review-fixes.test.js`, `tests/unit/catalog.test.js`;
 Simulation der Lernverläufe: `node tests/sim/simulation.mjs`.
+
+## Version 2.1.0 (26.11.2026, Entscheidungen Frank)
+- **Algorithmus:** Ein weiterer Fehler während der Erholung löscht den Erholungsvorteil nicht mehr: Intervall 1 Tag,
+  Erholung bleibt aktiv, peak × 0,8 (nie unter 7 Tage). Sonst unverändert. 60 T → falsch → falsch → 4× richtig:
+  1 / 1 / 2,8 / 8,68 / 29,5 / 48 Tage (vorher: 0 / 0,83 / 1,49 / 2,9 / 6,08 wie ein Neulerner).
+- **Fälligkeit:** Eine Karte ist den ganzen lokalen Kalendertag ihres Fälligkeitszeitpunkts fällig (ab 0:00 Uhr),
+  einheitlich für Zählung, Chips und Lernrunde (`isDueAt` in `js/core/catalog.js`), sommerzeitfest.
+- **Lernrunde:** Falsche Karten kommen am Ende der Runde erneut (bis richtig, max. 2 Zusatzdurchgänge).
+  Für den Algorithmus zählt nur die erste Antwort (`js/core/session.js`).
+- **Antwort-Historie** je Karte (`js/data/history.js`, Schlüssel `vokabeltrainer_history_v1`): Zeit, richtig/falsch,
+  Einstufung, Modus, Richtung, Wiederholung; max. 60 Einträge je Karte, ältere zusammengefasst; in der Sicherung
+  (Format-Version 2, alte Sicherungen weiter ladbar). Der Algorithmus-Zustand hängt nicht davon ab.
+- **Speicher:** Schreibfehler/Speicher voll werden angezeigt (Banner + Hinweis) statt verschluckt; bei vollem
+  Speicher wird zuerst die Historie gekürzt; beschädigte Daten werden als `…_defekt_<zeit>` aufbewahrt statt
+  überschrieben; kaputte Einzelfelder repariert; Änderungen aus einem anderen Tab/Fenster werden übernommen.
+- Tests: 53/53 (`npm test`). E2E-Test angepasst, aber hier nicht ausgeführt (kein Chrome in der Prüf-Umgebung).

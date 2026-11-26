@@ -16,7 +16,7 @@
 import { Catalog } from './core/catalog.js';
 import { loadBuiltinDecks } from './data/builtin-decks.js';
 import * as deckStore from './data/deck-store.js';
-import { requestPersistentStorage, saveProgress, saveSettings, loadProgress, loadSettings } from './data/storage.js';
+import { requestPersistentStorage, saveProgress, saveSettings, onStorageProblem, LS_PROGRESS, LS_SETTINGS, LS_HISTORY } from './data/storage.js';
 import { createBackup, parseBackup, backupFileName } from './data/backup.js';
 import { $, showView, onBack, toast, currentView } from './ui/dom.js';
 import { createStartView } from './ui/start-view.js';
@@ -70,16 +70,15 @@ const managePanel = createManagePanel(catalog, {
   },
   onBackupSave: async () => {
     const userDecks = await deckStore.getAllUserDecks();
-    const data = createBackup({ progress: catalog.progress, settings: catalog.settings, userDecks });
+    const data = createBackup({ progress: catalog.progress, settings: catalog.settings, userDecks, history: catalog.history.data });
     return { fileName: backupFileName(), text: JSON.stringify(data) };
   },
   onBackupLoad: async text => {
     const data = parseBackup(text);
     await deckStore.replaceAllUserDecks(data.userDecks);
-    saveProgress(data.progress);
-    saveSettings(data.settings);
-    catalog.progress = loadProgress();
-    catalog.settings = loadSettings();
+    if (!saveProgress(data.progress) || !saveSettings(data.settings)) throw new Error('Speichern fehlgeschlagen (Speicher voll?)');
+    catalog.history.replaceAll(data.history);
+    catalog.reloadFromStorage();
     await reloadDecks();
     goHome();
     toast('Sicherung geladen');
@@ -88,6 +87,29 @@ const managePanel = createManagePanel(catalog, {
 
 // Zurück-Taste (Android/Geste) führt aus jeder Ansicht zur Übersicht
 onBack(() => goHome());
+
+/* Speicherprobleme sichtbar machen statt sie zu verschlucken. */
+const PROBLEM_TEXT = {
+  quota: 'Speichern fehlgeschlagen: Der Speicher ist voll. Bitte jetzt unter „Decks & Daten“ eine Sicherung speichern.',
+  write: 'Speichern fehlgeschlagen. Bitte unter „Decks & Daten“ eine Sicherung speichern.',
+  read: 'Gespeicherte Daten konnten nicht gelesen werden (Privatmodus?).',
+  corrupt: 'Gespeicherte Daten waren beschädigt. Das Original wurde aufbewahrt; bitte ggf. eine Sicherung laden.'
+};
+onStorageProblem(({ kind, key }) => {
+  // Historie ist nur Zusatzinformation: kein Alarm, wenn nur sie betroffen ist
+  if (key === LS_HISTORY && kind !== 'corrupt') return;
+  const banner = $('storageBanner');
+  if (banner){ banner.textContent = PROBLEM_TEXT[kind] || PROBLEM_TEXT.write; banner.hidden = false; }
+  toast(PROBLEM_TEXT[kind] || PROBLEM_TEXT.write, 8000);
+});
+
+/* Anderer Tab / anderes App-Fenster hat gespeichert → Stand übernehmen, damit
+   hier nicht mit einem veralteten Stand darübergeschrieben wird. */
+window.addEventListener('storage', e => {
+  if (e.key !== LS_PROGRESS && e.key !== LS_SETTINGS && e.key !== LS_HISTORY && e.key !== null) return;
+  catalog.reloadFromStorage();
+  if (currentView() === 'start'){ startView.render(); managePanel.render(); }
+});
 
 /* Fällig-Zahlen aktuell halten: Eine installierte App bleibt auf dem Handy oft
    tagelang im Hintergrund offen. Ohne Neuberechnung zeigte die Übersicht beim

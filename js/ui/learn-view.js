@@ -1,8 +1,16 @@
-/* Lern-Ansicht (Karteikarte oder Eingabe, beide Richtungen) und Fertig-Ansicht. */
+/* Lern-Ansicht (Karteikarte oder Eingabe, beide Richtungen) und Fertig-Ansicht.
+
+   Wiederholung falscher Karten (2.1.0, Entscheidung Frank 26.11.2026):
+   Eine falsch beantwortete Karte kommt am Ende derselben Runde noch einmal dran,
+   bis sie einmal richtig ist, höchstens MAX_EXTRA_PASSES-mal. Für den Algorithmus
+   zählt NUR die erste Antwort der Runde (sofort gespeichert); Wiederholungen
+   werden nur in der Historie vermerkt und ändern Intervall/Fälligkeit nicht.
+   Die Rundenlogik steckt in core/session.js (ohne DOM, testbar). */
 
 import { $, escapeHtml, showView } from './dom.js';
 import { evaluateAnswer } from '../core/answer-check.js';
 import { sourceLabel } from '../data/deck-model.js';
+import { createSession } from '../core/session.js';
 
 function shuffle(arr){
   const a = arr.slice();
@@ -11,18 +19,16 @@ function shuffle(arr){
 }
 
 export function createLearnView(catalog, { onExit }){
-  let queue = [];
-  let idx = 0;
-  let correctCount = 0;
+  let session = null;
   let answered = false;      // wurde die aktuelle Karte im Eingabe-Modus schon geprüft?
   let autoVerdict = null;    // Ergebnis der automatischen Prüfung
 
   const S = () => catalog.settings;
 
   function start(){
-    queue = shuffle(catalog.activeCards().filter(c => catalog.isDue(c)));
-    idx = 0; correctCount = 0;
-    if (queue.length === 0){ onExit(); return; }
+    const cards = shuffle(catalog.activeCards().filter(c => catalog.isDue(c)));
+    if (cards.length === 0){ onExit(); return; }
+    session = createSession(catalog, cards, () => ({ mode: S().mode, direction: S().direction }));
     showView('lernen');
     renderCard();
   }
@@ -30,19 +36,21 @@ export function createLearnView(catalog, { onExit }){
   function frontText(card){ return S().direction === 'l2d' ? card.latein : card.deutsch; }
 
   function renderCard(){
-    if (idx >= queue.length){
+    if (session.done){
       $('doneHeadline').textContent = 'Sitzung beendet';
-      $('doneDetail').textContent = correctCount + ' von ' + queue.length + ' richtig';
+      $('doneDetail').textContent = session.correctFirst + ' von ' + session.firstCount + ' richtig'
+        + (session.repeats ? ' · ' + session.repeats + ' Wiederholung' + (session.repeats > 1 ? 'en' : '') : '');
       showView('done');
       return;
     }
-    const card = queue[idx];
+    const item = session.current;
+    const card = item.card;
     const deck = catalog.deckById.get(card.group);
     answered = false; autoVerdict = null;
 
-    $('learnProgressText').textContent = (idx + 1) + ' / ' + queue.length;
-    $('learnScoreText').textContent = correctCount + ' richtig';
-    $('learnSrc').textContent = sourceLabel(deck, card.cat);
+    $('learnProgressText').textContent = (session.position + 1) + ' / ' + session.length;
+    $('learnScoreText').textContent = session.correctFirst + ' richtig';
+    $('learnSrc').textContent = sourceLabel(deck, card.cat) + (item.pass > 0 ? ' · Wiederholung' : '');
     const front = frontText(card);
     $('learnPrompt').textContent = front;
     $('learnCard').classList.toggle('long', front.length > 28);
@@ -74,11 +82,8 @@ export function createLearnView(catalog, { onExit }){
   }
 
   function finish(correct){
-    const card = queue[idx];
-    if (!card) return;
-    catalog.answer(card.id, correct);
-    if (correct) correctCount++;
-    idx++;
+    if (!session || !session.current) return;
+    session.answer(correct);   // speichert sofort (Fehler meldet storage.js an die App)
     renderCard();
   }
 
@@ -91,7 +96,7 @@ export function createLearnView(catalog, { onExit }){
 
   function check(){
     if (answered) { finish(autoVerdict); return; }
-    const card = queue[idx];
+    const card = session && session.current && session.current.card;
     if (!card) return;
     const res = evaluateAnswer(card, S().direction, $('learnInput').value);
     autoVerdict = res.correct;
@@ -106,7 +111,7 @@ export function createLearnView(catalog, { onExit }){
   // Karteikarte: Tippen deckt auf
   $('learnCard').addEventListener('click', () => {
     if (S().mode !== 'flip' || !$('learnAnswer').hidden) return;
-    renderAnswer(queue[idx]);
+    renderAnswer(session.current.card);
     $('learnTapNote').hidden = true;
     $('flipButtons').hidden = false;
   });

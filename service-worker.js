@@ -9,7 +9,7 @@
    WICHTIG beim Ändern von App-Dateien: VERSION erhöhen, sonst sehen bereits
    installierte Geräte die Änderung nicht. */
 
-const VERSION = '2.0.1';
+const VERSION = '2.1.0';
 const APP_CACHE = 'vt-app-' + VERSION;
 const DECK_CACHE = 'vt-decks';
 
@@ -31,11 +31,13 @@ const APP_FILES = [
   'js/core/algorithm.js',
   'js/core/answer-check.js',
   'js/core/catalog.js',
+  'js/core/session.js',
   'js/data/backup.js',
   'js/data/builtin-decks.js',
   'js/data/csv-parser.js',
   'js/data/deck-model.js',
   'js/data/deck-store.js',
+  'js/data/history.js',
   'js/data/storage.js',
   'js/ui/assess-view.js',
   'js/ui/dom.js',

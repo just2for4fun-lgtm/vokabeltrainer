@@ -216,18 +216,30 @@ try {
   await click('#btnLernen'); await waitView('lernen');
   const total = await page.evaluate(() => +document.getElementById('learnProgressText').textContent.split('/ ')[1]);
   let right = 0;
-  for (let i = 0; i < total; i++){
+  const seen = new Set();
+  let wrongId = null, repeatSeen = false;
+  for (let i = 0; i < total + 3 && await page.$eval('#view-lernen', e => !e.hidden); i++){
     card = await currentLearnCard();
+    const isRepeat = seen.has(card.id);
+    seen.add(card.id);
     const answer = i === 0 ? 'völlig falsch' : card.deutsch.split(/[,;]|\d+\./).map(x => x.trim()).filter(Boolean)[0];
+    if (i === 0) wrongId = card.id;
+    if (isRepeat){
+      repeatSeen = card.id === wrongId;
+      check('Wiederholung markiert', (await txt('#learnSrc')).includes('Wiederholung'));
+    }
     await page.type('#learnInput', answer);
     await page.keyboard.press('Enter');
     const v = await txt('#learnVerdict');
-    if (v.startsWith('Richtig')) right++;
+    if (v.startsWith('Richtig') && !isRepeat) right++;
     if (i > 0 && !v.startsWith('Richtig')) check('Teilbedeutung erkannt', false, card.deutsch + ' / ' + answer);
     await click('#btnNext');
   }
   await waitView('done');
-  check('Fertig-Ansicht mit Ergebnis', (await txt('#doneDetail')) === right + ' von ' + total + ' richtig', await txt('#doneDetail'));
+  check('falsch beantwortete Karte kam am Ende der Runde erneut', repeatSeen);
+  const pWrong = (await progress())[wrongId];
+  check('Wiederholung ändert Intervall nicht (bleibt 0)', pWrong.interval === 0);
+  check('Fertig-Ansicht mit Ergebnis', (await txt('#doneDetail')) === right + ' von ' + total + ' richtig · 1 Wiederholung', await txt('#doneDetail'));
   check('alle Teilbedeutungen außer der absichtlich falschen erkannt', right === total - 1, right + '/' + total);
   await shot('06-fertig');
   await click('#btnDoneBack'); await waitView('start');

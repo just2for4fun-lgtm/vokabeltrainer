@@ -5,8 +5,25 @@
 import { Algo } from './algorithm.js';
 import { categoriesOf } from '../data/deck-model.js';
 import * as storage from '../data/storage.js';
+import { History } from '../data/history.js';
 
 export function catKey(group, cat){ return group + ':' + cat; }
+
+/* Beginn des nächsten lokalen Kalendertags (0:00 Uhr Ortszeit) in ms.
+   setHours(24) rechnet in Ortszeit und ist damit auch an Sommerzeit-Tagen
+   (23 bzw. 25 Stunden) korrekt. */
+export function startOfNextLocalDay(now = Date.now()){
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+}
+
+/* Fällig = der Fälligkeitszeitpunkt liegt spätestens am heutigen lokalen
+   Kalendertag (Entscheidung Frank 26.11.2026: den ganzen Tag ab 0:00 Uhr,
+   nicht erst zur Minute). Einzige Stelle für diese Regel. */
+export function isDueAt(due, now = Date.now()){
+  return due < startOfNextLocalDay(now);
+}
 
 export class Catalog {
   constructor(){
@@ -17,6 +34,17 @@ export class Catalog {
     this.catsByDeck = new Map();
     this.progress = storage.loadProgress();
     this.settings = storage.loadSettings();
+    this.history = new History();
+  }
+
+  /* Stand neu aus dem Speicher lesen (z. B. wenn ein anderer Tab/ein anderes
+     App-Fenster gespeichert hat – sonst würde dessen Stand beim nächsten
+     Speichern hier mit dem veralteten Stand überschrieben). */
+  reloadFromStorage(){
+    this.progress = storage.loadProgress();
+    this.settings = storage.loadSettings();
+    this.history.reload();
+    this.activateUnknownCategories();
   }
 
   setDecks(decks){
@@ -43,8 +71,8 @@ export class Catalog {
   }
 
   /* ---------- Einstellungen ---------- */
-  saveSettings(){ storage.saveSettings(this.settings); }
-  saveProgress(){ storage.saveProgress(this.progress); }
+  saveSettings(){ return storage.saveSettings(this.settings); }
+  saveProgress(){ return storage.saveProgress(this.progress); }
 
   isActive(group, cat){ return !!this.settings.activeCats[catKey(group, cat)]; }
   toggleCat(group, cat){
@@ -63,13 +91,24 @@ export class Catalog {
     if (!this.progress[id]) this.progress[id] = Algo.freshState();
     return this.progress[id];
   }
+  /* Jede Einstufung/Antwort wird SOFORT gespeichert. Rückgabe: true = gespeichert. */
   assess(cardId, rating){
     Algo.seedFromAssessment(this.getState(cardId), rating);
-    this.saveProgress();
+    const ok = this.saveProgress();
+    this.history.add(cardId, { type: 'assess', rating });
+    return ok;
   }
-  answer(cardId, correct){
+  /* Erste Antwort einer Karte in der Lernrunde – zählt für den Algorithmus. */
+  answer(cardId, correct, ctx = {}){
     Algo.applyAnswer(this.getState(cardId), correct);
-    this.saveProgress();
+    const ok = this.saveProgress();
+    this.history.add(cardId, { type: 'answer', correct, mode: ctx.mode || this.settings.mode, direction: ctx.direction || this.settings.direction });
+    return ok;
+  }
+  /* Wiederholung einer falsch beantworteten Karte in derselben Runde:
+     nur Historie, Intervall/Fälligkeit bleiben unverändert. */
+  recordRepeat(cardId, correct, ctx = {}){
+    return this.history.add(cardId, { type: 'repeat', correct, mode: ctx.mode || this.settings.mode, direction: ctx.direction || this.settings.direction });
   }
   /* Entfernt Fortschritt aller Karten eines Decks (beim Löschen des Decks). */
   forgetDeckProgress(deckId){
@@ -77,6 +116,7 @@ export class Catalog {
     for (const id of Object.keys(this.progress)) if (id.startsWith(prefix)) delete this.progress[id];
     for (const k of Object.keys(this.settings.activeCats)) if (k.startsWith(prefix)) delete this.settings.activeCats[k];
     this.saveProgress(); this.saveSettings();
+    this.history.forgetPrefix(prefix);
   }
 
   /* ---------- Abfragen ---------- */
@@ -86,11 +126,11 @@ export class Catalog {
   }
   isDue(card, now = Date.now()){
     const st = this.progress[card.id];
-    return !!st && !this.isNew(card) && st.due <= now;
+    return !!st && !this.isNew(card) && isDueAt(st.due, now);
   }
   isLearned(card, now = Date.now()){
     const st = this.progress[card.id];
-    return !!st && !this.isNew(card) && st.due > now;
+    return !!st && !this.isNew(card) && !isDueAt(st.due, now);
   }
 
   activeCards(){ return this.cards.filter(c => this.isActive(c.group, c.cat)); }
@@ -100,7 +140,7 @@ export class Catalog {
     let due = 0, fresh = 0, learned = 0;
     for (const c of cards){
       if (this.isNew(c)) fresh++;
-      else if (this.progress[c.id].due <= now) due++;
+      else if (isDueAt(this.progress[c.id].due, now)) due++;
       else learned++;
     }
     return { total: cards.length, due, new: fresh, learned };

@@ -1,15 +1,17 @@
-/* Sicherung: Fortschritt, Einstellungen und eigene Decks als eine JSON-Datei.
-   Gedacht für Gerätewechsel oder als Absicherung – kein Cloud-Sync. */
+/* Sicherung: Fortschritt, Einstellungen, Antwort-Historie und eigene Decks als
+   eine JSON-Datei. Gedacht für Gerätewechsel oder als Absicherung – kein Cloud-Sync.
+   Version 2 (ab App 2.1.0) enthält zusätzlich "history"; Sicherungen der
+   Version 1 (ohne Historie) lassen sich weiterhin laden. */
 
 export const BACKUP_FORMAT = 'vokabeltrainer-backup';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
-export function createBackup({ progress, settings, userDecks }){
+export function createBackup({ progress, settings, userDecks, history = {} }){
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
-    progress, settings, userDecks
+    progress, settings, userDecks, history
   };
 }
 
@@ -20,6 +22,8 @@ export function parseBackup(text){
   if (typeof data.progress !== 'object' || typeof data.settings !== 'object' || !Array.isArray(data.userDecks)){
     throw new Error('Die Sicherung ist unvollständig.');
   }
+  if (data.progress === null || data.settings === null) throw new Error('Die Sicherung ist unvollständig.');
+  if (!data.history || typeof data.history !== 'object') data.history = {};   // Version 1
   return data;
 }
 

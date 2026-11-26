@@ -12,11 +12,24 @@
      enger und ohne besondere Erholungsphase zurück
 
    interval/peak in Tagen (Fließkomma erlaubt), due = Unix-Zeitstempel in ms.
-   Eine Vokabel ist fällig, wenn due <= Date.now(). */
+   Fällig ist eine Vokabel ab dem lokalen Kalendertag ihres due-Zeitpunkts
+   (siehe catalog.js, Entscheidung Frank 26.11.2026).
+
+   Änderung 2.1.0 (Entscheidung Frank 26.11.2026), sonst unverändert:
+   Ein weiterer Fehler WÄHREND der Erholungsphase löscht den Erholungsvorteil
+   nicht mehr. Vorher fiel die Vokabel dann auf 0 Tage ohne Erholung zurück und
+   wurde wie ein Neulerner behandelt (peak wurde nie wieder genutzt).
+   Jetzt: Intervall wieder 1 Tag, Erholung bleibt aktiv, und der peak sinkt pro
+   solchem Folgefehler maßvoll um 20 % (REPEAT_FAIL_PEAK_FACTOR), aber nie unter
+   FAIL_THRESHOLD_DAYS (7 Tage). Begründung: Wer ein Wort direkt nach dem
+   Rückfall erneut nicht weiß, kann es offenbar schlechter als der alte
+   Höchststand vermuten lässt – die Erholung soll dann etwas tiefer enden,
+   die lange Lerngeschichte aber nicht verloren gehen. */
 export const Algo = {
   MAX_INTERVAL_DAYS: 365,
   FAIL_THRESHOLD_DAYS: 7,   // ab hier gilt eine Vokabel als "langfristig gefestigt"
   RECOVER_TARGET_FRACTION: 0.95,
+  REPEAT_FAIL_PEAK_FACTOR: 0.8,  // Folgefehler während der Erholung: peak × 0.8 (mind. 7 T)
 
   freshState(){
     return { interval: 0, peak: 0, streak: 0, recovering: false,
@@ -63,8 +76,14 @@ export const Algo = {
       st.peak = Math.max(st.peak, st.interval);
       st.interval = Math.min(st.interval, this.MAX_INTERVAL_DAYS);
     } else {
+      const wasRecovering = st.recovering;
       st.peak = Math.max(st.peak, st.interval);
-      if (st.interval >= this.FAIL_THRESHOLD_DAYS){
+      if (wasRecovering){
+        // Folgefehler während der Erholung: peak maßvoll senken, Erholung bleibt
+        st.peak = Math.max(this.FAIL_THRESHOLD_DAYS, st.peak * this.REPEAT_FAIL_PEAK_FACTOR);
+      }
+      if (st.interval >= this.FAIL_THRESHOLD_DAYS || wasRecovering || st.peak >= this.FAIL_THRESHOLD_DAYS){
+        // (peak >= 7 ohne Erholung: alter Zustand aus Version < 2.1.0 nach Doppelfehler)
         // langfristig beherrschte Vokabel: drastischer, aber nicht vollstaendiger Rueckfall
         st.interval = 1;
         st.recovering = true;

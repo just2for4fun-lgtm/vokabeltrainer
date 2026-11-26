@@ -44,6 +44,16 @@ for (const r of ['sure','unsure','unknown']){
   const st = { ...Algo.freshState(), interval: 60, peak: 60, streak: 6, state:'review' };
   runSeq('60 T, Fehler, richtig, Fehler, dann 5x richtig', st, [false,true,false,true,true,true,true,true]);
 }
+// 4b) Szenarien 2.1.0 (Folgefehler während der Erholung)
+const L60 = () => ({ ...Algo.freshState(), interval: 60, peak: 60, streak: 6, state: 'review' });
+runSeq('2.1.0: 60 T -> falsch -> 4x richtig', L60(), [false,true,true,true,true]);
+runSeq('2.1.0: 60 T -> falsch -> falsch -> 4x richtig', L60(), [false,false,true,true,true,true]);
+runSeq('2.1.0: 60 T -> (falsch, richtig) x2 -> 3x richtig', L60(), [false,true,false,true,true,true,true]);
+function correctTo(st, target){ let n=0; while (st.interval < target && n<30){ Algo.applyAnswer(st,true); n++; } return n; }
+console.log('\nRichtige bis >= 28 T: nach Fehler bei 60 T', correctTo(Algo.applyAnswer(L60(), false), 28),
+  '| nach 2 Fehlern bei 60 T', correctTo(Algo.applyAnswer(Algo.applyAnswer(L60(), false), false), 28),
+  '| Neulerner', correctTo(Algo.freshState(), 28));
+
 // 5) Vergleich: Anzahl richtiger Antworten bis Intervall >= 60
 function stepsTo(st, target){ let n=0; while (st.interval < target*0.95 && n<30){ Algo.applyAnswer(st,true); n++; } return n; }
 console.log('\nRichtige bis >=57 T (95% von 60): Neulerner', stepsTo(Algo.freshState(),60),
@@ -62,7 +72,7 @@ console.log('\nRichtige bis >=57 T (95% von 60): Neulerner', stepsTo(Algo.freshS
   console.log('nach Einstufung:', cat.counts(cat.activeCards()));
   cat = new Catalog(); cat.setDecks([deck]);   // Neustart
   for (const d of [0,2.99,3,27.99,28]){
-    console.log(' +'+d+' T nach Neustart:', cat.counts(cat.activeCards(), NOW + d*DAY));
+    console.log(' +'+d+' T nach Neustart (Fälligkeit = ganzer lokaler Kalendertag):', cat.counts(cat.activeCards(), NOW + d*DAY));
   }
   cat.toggleCat('lektion','2'); console.log('Lektion 2 abgewaehlt:', cat.counts(cat.activeCards()));
   cat = new Catalog(); cat.setDecks([deck]); console.log('nach Neustart, L2 noch aus?', !cat.isActive('lektion','2'));

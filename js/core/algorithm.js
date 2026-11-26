@@ -25,6 +25,15 @@
    Rückfall erneut nicht weiß, kann es offenbar schlechter als der alte
    Höchststand vermuten lässt – die Erholung soll dann etwas tiefer enden,
    die lange Lerngeschichte aber nicht verloren gehen. */
+/* Beginn des nächsten lokalen Kalendertags (0:00 Uhr Ortszeit) in ms.
+   setHours(24) rechnet in Ortszeit und ist damit auch an Sommerzeit-Tagen
+   (23 bzw. 25 Stunden) korrekt. */
+export function startOfNextLocalDay(now = Date.now()){
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+}
+
 export const Algo = {
   MAX_INTERVAL_DAYS: 365,
   FAIL_THRESHOLD_DAYS: 7,   // ab hier gilt eine Vokabel als "langfristig gefestigt"
@@ -95,7 +104,14 @@ export const Algo = {
       st.streak = 0;
     }
     st.state = 'review';
-    st.due = Date.now() + st.interval*86400000;
+    const now = Date.now();
+    st.due = now + st.interval*86400000;
+    if (correct){
+      // Entscheidung Frank 26.11.2026 (2.2.0): eine richtig beantwortete Karte
+      // kommt frühestens am nächsten Kalendertag wieder (betrifft nur den
+      // Termin, nicht interval/peak – die Formeln bleiben unverändert).
+      st.due = Math.max(st.due, startOfNextLocalDay(now));
+    }
     return st;
   }
 };

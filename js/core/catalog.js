@@ -2,21 +2,16 @@
    plus die abgeleiteten Abfragen (fällig / neu / gelernt, aktive Kategorien).
    Kein DOM-Zugriff – die Ansichten lesen nur von hier. */
 
-import { Algo } from './algorithm.js';
+import { Algo, startOfNextLocalDay } from './algorithm.js';
 import { categoriesOf } from '../data/deck-model.js';
 import * as storage from '../data/storage.js';
 import { History } from '../data/history.js';
 
 export function catKey(group, cat){ return group + ':' + cat; }
 
-/* Beginn des nächsten lokalen Kalendertags (0:00 Uhr Ortszeit) in ms.
-   setHours(24) rechnet in Ortszeit und ist damit auch an Sommerzeit-Tagen
-   (23 bzw. 25 Stunden) korrekt. */
-export function startOfNextLocalDay(now = Date.now()){
-  const d = new Date(now);
-  d.setHours(24, 0, 0, 0);
-  return d.getTime();
-}
+/* startOfNextLocalDay liegt seit 2.2.0 in algorithm.js (wird dort für die
+   Regel „frühestens morgen“ gebraucht) und wird hier weitergereicht. */
+export { startOfNextLocalDay };
 
 /* Fällig = der Fälligkeitszeitpunkt liegt spätestens am heutigen lokalen
    Kalendertag (Entscheidung Frank 26.11.2026: den ganzen Tag ab 0:00 Uhr,

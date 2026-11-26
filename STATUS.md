@@ -113,3 +113,9 @@ Simulation der Lernverläufe: `node tests/sim/simulation.mjs`.
   Speicher wird zuerst die Historie gekürzt; beschädigte Daten werden als `…_defekt_<zeit>` aufbewahrt statt
   überschrieben; kaputte Einzelfelder repariert; Änderungen aus einem anderen Tab/Fenster werden übernommen.
 - Tests: 53/53 (`npm test`). E2E-Test angepasst, aber hier nicht ausgeführt (kein Chrome in der Prüf-Umgebung).
+
+## Version 2.2.0 (26.11.2026, Entscheidung Frank)
+- Richtig beantwortete Karten sind frühestens am nächsten Kalendertag wieder fällig (`Algo.applyAnswer`, nur `due`; interval/peak und Formeln unverändert). `startOfNextLocalDay` liegt jetzt in `algorithm.js`, `catalog.js` reicht es weiter.
+- Erholungsformel bleibt (Frank: Prinzip wichtiger als 2 oder 3 Antworten).
+- Test: `tests/unit/next-day.test.js`; `npm test` 56/56.
+- Geplant: automatische Sicherung in Franks Google Drive (iPhone/Safari), braucht OAuth-Client-ID von Frank.

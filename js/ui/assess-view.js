@@ -1,6 +1,7 @@
 /* Einstufungs-Ansicht: neue Vokabeln der aktiven Kategorien einmalig einschätzen
    ("Sicher bekannt" / "Nicht ganz sicher" / "Noch nicht bekannt").
 
+   2.5.0: Formen/Gebrauch stehen jetzt auf der Rückseite (werden mitgelernt).
    2.4.0 (Wunsch Frank 27.11.2026):
    - Karte antippen = umdrehen (Deutsch + Hinweise sichtbar), damit man prüfen kann,
      ob man sie wirklich wusste.

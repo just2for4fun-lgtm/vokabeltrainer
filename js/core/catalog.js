@@ -6,6 +6,7 @@ import { Algo, startOfNextLocalDay } from './algorithm.js';
 import { categoriesOf } from '../data/deck-model.js';
 import * as storage from '../data/storage.js';
 import { History } from '../data/history.js';
+import { spreadDue, dayKey, MIN_INTERVAL_DAYS } from './load-balance.js';
 
 export function catKey(group, cat){ return group + ':' + cat; }
 
@@ -40,6 +41,7 @@ export class Catalog {
     this.settings = storage.loadSettings();
     this.history.reload();
     this.activateUnknownCategories();
+    this.rebalanceOnce();
   }
 
   setDecks(decks){
@@ -49,6 +51,48 @@ export class Catalog {
     this.deckById = new Map(decks.map(d => [d.id, d]));
     this.catsByDeck = new Map(decks.map(d => [d.id, categoriesOf(d)]));
     this.activateUnknownCategories();
+    this.rebalanceOnce();
+  }
+
+  /* ---------- Verteilung der Fälligkeiten (2.5.0) ---------- */
+  /* Anzahl geplanter (nicht neuer) Karten je Kalendertag, ohne `exceptId`. */
+  dueLoad(exceptId){
+    const load = new Map();
+    for (const [id, st] of Object.entries(this.progress)){
+      if (id === exceptId || !st || (st.state === 'new' && st.totalReviews === 0)) continue;
+      const k = dayKey(st.due);
+      load.set(k, (load.get(k) || 0) + 1);
+    }
+    return load;
+  }
+  /* Termin einer Karte auf den am wenigsten belegten Tag im Fenster legen
+     (nur due ändert sich). */
+  spread(cardId, now = Date.now()){
+    const st = this.progress[cardId];
+    if (!st) return;
+    const load = this.dueLoad(cardId);
+    st.due = spreadDue(st.due, st.interval, k => load.get(k) || 0, startOfNextLocalDay(now));
+  }
+  /* Einmalige Umverteilung der schon geplanten Karten beim Update auf 2.5.0
+     (Entscheidung Frank 27.11.2026). Nur Termine ab morgen, nur Intervalle ≥ 3 T. */
+  rebalanceOnce(now = Date.now()){
+    if (this.settings.spreadVersion >= 1) return;
+    const tomorrow = startOfNextLocalDay(now);
+    const movable = [], load = new Map();
+    for (const [id, st] of Object.entries(this.progress)){
+      if (!st || (st.state === 'new' && st.totalReviews === 0)) continue;
+      if (st.due >= tomorrow && st.interval >= MIN_INTERVAL_DAYS) movable.push([id, st]);
+      else { const k = dayKey(st.due); load.set(k, (load.get(k) || 0) + 1); }
+    }
+    movable.sort((a, b) => a[1].due - b[1].due || (a[0] < b[0] ? -1 : 1));
+    for (const [, st] of movable){
+      st.due = spreadDue(st.due, st.interval, k => load.get(k) || 0, tomorrow);
+      const k = dayKey(st.due);
+      load.set(k, (load.get(k) || 0) + 1);
+    }
+    if (movable.length) this.saveProgress();
+    this.settings.spreadVersion = 1;
+    this.saveSettings();
   }
 
   /* Kategorien, für die noch nie eine Einstellung gespeichert wurde (allererster
@@ -89,6 +133,7 @@ export class Catalog {
   /* Jede Einstufung/Antwort wird SOFORT gespeichert. Rückgabe: true = gespeichert. */
   assess(cardId, rating){
     Algo.seedFromAssessment(this.getState(cardId), rating);
+    this.spread(cardId);
     const ok = this.saveProgress();
     this.history.add(cardId, { type: 'assess', rating });
     return ok;
@@ -102,6 +147,7 @@ export class Catalog {
   /* Erste Antwort einer Karte in der Lernrunde – zählt für den Algorithmus. */
   answer(cardId, correct, ctx = {}){
     Algo.applyAnswer(this.getState(cardId), correct);
+    this.spread(cardId);
     const ok = this.saveProgress();
     this.history.add(cardId, { type: 'answer', correct, mode: ctx.mode || this.settings.mode, direction: ctx.direction || this.settings.direction });
     return ok;

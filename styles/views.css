@@ -5,6 +5,10 @@
 .eval-card .src, .card-face .src{font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em;}
 .eval-card .word{font-family:var(--font-display); font-size:2rem; font-weight:700; overflow-wrap:anywhere;}
 .eval-card .forms{color:var(--muted); font-size:.95rem;}
+.eval-card{cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none;}
+.eval-card .tap-note{font-size:.75rem; color:var(--muted);}
+.eval-card .eval-rated{font-size:.8rem; font-weight:600; color:var(--accent);}
+.eval-btn.chosen{box-shadow:0 0 0 3px var(--accent);}
 .eval-grid{display:flex; flex-direction:column; gap:10px;}
 .eval-btn{padding:16px; border-radius:var(--radius); border:1px solid var(--border); background:var(--surface); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; text-align:left; display:flex; flex-direction:column; align-items:flex-start;}
 .eval-btn small{font-weight:400; color:var(--muted); display:block; font-size:.78rem; margin-top:2px;}

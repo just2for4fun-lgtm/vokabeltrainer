@@ -108,6 +108,12 @@
       <div class="src" id="evalSrc"></div>
       <div class="word" id="evalWord"></div>
       <div class="forms" id="evalForms"></div>
+      <div class="answer eval-answer" id="evalAnswer" hidden>
+        <div class="deutsch" id="evalDeutsch"></div>
+        <div class="meta" id="evalMeta"></div>
+      </div>
+      <div class="tap-note" id="evalTapNote">Antippen zum Umdrehen · wischen für vor/zurück</div>
+      <div class="eval-rated" id="evalRated" hidden></div>
     </div>
 
     <div class="eval-grid">
@@ -116,7 +122,11 @@
       <button type="button" class="eval-btn unknown" data-rate="unknown">Noch nicht bekannt<small>wird sofort geübt</small></button>
     </div>
 
-    <button type="button" class="btn btn-secondary" id="btnEvalAbort">Zurück</button>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary btn-small" id="btnEvalPrev">‹ Vorherige</button>
+      <button type="button" class="btn btn-secondary btn-small" id="btnEvalNext">Nächste ›</button>
+    </div>
+    <button type="button" class="btn btn-secondary" id="btnEvalAbort">Zurück zur Übersicht</button>
   </section>
 
   <!-- ===== LERNEN ===== -->

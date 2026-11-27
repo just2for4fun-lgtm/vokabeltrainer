@@ -93,6 +93,12 @@ export class Catalog {
     this.history.add(cardId, { type: 'assess', rating });
     return ok;
   }
+  /* Einstufung korrigieren (Zurückwischen): Zustand von vor der ersten Einstufung
+     wiederherstellen und neu einstufen. Die Historie behält beide Einträge. */
+  reassess(cardId, before, rating){
+    this.progress[cardId] = JSON.parse(JSON.stringify(before));
+    return this.assess(cardId, rating);
+  }
   /* Erste Antwort einer Karte in der Lernrunde – zählt für den Algorithmus. */
   answer(cardId, correct, ctx = {}){
     Algo.applyAnswer(this.getState(cardId), correct);

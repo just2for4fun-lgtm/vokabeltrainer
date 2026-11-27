@@ -73,3 +73,15 @@ test('Kategorie abwählen/anwählen wirkt auf Zählung und bleibt über Neustart
   cat.toggleCat('lektion', '2');
   assert.equal(cat.activeCards().length, 3);
 });
+
+test('2.4.0: Einstufung korrigieren stellt den alten Zustand wieder her', async () => {
+  const { Catalog } = await import('../../js/core/catalog.js');
+  const c = new Catalog();
+  const before = JSON.parse(JSON.stringify(c.getState('x:1')));
+  c.assess('x:1', 'sure');
+  assert.equal(c.progress['x:1'].interval, 28);
+  c.reassess('x:1', before, 'unknown');
+  assert.notEqual(c.progress['x:1'].interval, 28);
+  const fresh = new Catalog(); fresh.assess('y:1', 'unknown');
+  assert.equal(c.progress['x:1'].interval, fresh.progress['y:1'].interval);
+});

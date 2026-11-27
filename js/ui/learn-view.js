@@ -18,7 +18,7 @@ function shuffle(arr){
   return a;
 }
 
-export function createLearnView(catalog, { onExit }){
+export function createLearnView(catalog, { onExit, onRoundDone = () => {} }){
   let session = null;
   let answered = false;      // wurde die aktuelle Karte im Eingabe-Modus schon geprüft?
   let autoVerdict = null;    // Ergebnis der automatischen Prüfung
@@ -41,6 +41,7 @@ export function createLearnView(catalog, { onExit }){
       $('doneDetail').textContent = session.correctFirst + ' von ' + session.firstCount + ' richtig'
         + (session.repeats ? ' · ' + session.repeats + ' Wiederholung' + (session.repeats > 1 ? 'en' : '') : '');
       showView('done');
+      onRoundDone();
       return;
     }
     const item = session.current;

@@ -10,6 +10,7 @@
    ├─ data/deck-store.js    eigene Decks in IndexedDB
    ├─ data/storage.js       Fortschritt/Einstellungen in localStorage
    ├─ data/backup.js        Sicherung als JSON
+   ├─ data/drive-backup.js  automatische Sicherung in Google Drive (2.3.0)
    ├─ ui/*.js               Ansichten (Start, Einstufung, Lernen/Fertig, Import, Verwaltung)
    └─ pwa.js                Service Worker / Update-Hinweis */
 
@@ -24,6 +25,7 @@ import { createAssessView } from './ui/assess-view.js';
 import { createLearnView } from './ui/learn-view.js';
 import { createImportView } from './ui/import-view.js';
 import { createManagePanel } from './ui/manage-panel.js';
+import { createDriveSync, hasLearningData } from './data/drive-backup.js';
 import { registerServiceWorker, getSwVersion, isStandalone } from './pwa.js';
 
 const catalog = new Catalog();
@@ -46,7 +48,7 @@ const startView = createStartView(catalog, {
   onLearn: () => learnView.start()
 });
 const assessView = createAssessView(catalog, { onExit: goHome });
-const learnView = createLearnView(catalog, { onExit: goHome });
+const learnView = createLearnView(catalog, { onExit: goHome, onRoundDone: () => drive.backupNow() });
 
 const importView = createImportView(catalog, {
   onCancel: goHome,
@@ -68,22 +70,76 @@ const managePanel = createManagePanel(catalog, {
     goHome();
     toast('„' + deck.name + '“ gelöscht');
   },
-  onBackupSave: async () => {
-    const userDecks = await deckStore.getAllUserDecks();
-    const data = createBackup({ progress: catalog.progress, settings: catalog.settings, userDecks, history: catalog.history.data });
-    return { fileName: backupFileName(), text: JSON.stringify(data) };
-  },
-  onBackupLoad: async text => {
-    const data = parseBackup(text);
-    await deckStore.replaceAllUserDecks(data.userDecks);
-    if (!saveProgress(data.progress) || !saveSettings(data.settings)) throw new Error('Speichern fehlgeschlagen (Speicher voll?)');
-    catalog.history.replaceAll(data.history);
-    catalog.reloadFromStorage();
-    await reloadDecks();
-    goHome();
-    toast('Sicherung geladen');
+  onBackupSave: async () => ({ fileName: backupFileName(), text: await backupText() }),
+  onBackupLoad: applyBackupText
+});
+
+async function backupText(){
+  const userDecks = await deckStore.getAllUserDecks();
+  return JSON.stringify(createBackup({ progress: catalog.progress, settings: catalog.settings, userDecks, history: catalog.history.data }));
+}
+
+async function applyBackupText(text){
+  const data = parseBackup(text);
+  await deckStore.replaceAllUserDecks(data.userDecks);
+  if (!saveProgress(data.progress) || !saveSettings(data.settings)) throw new Error('Speichern fehlgeschlagen (Speicher voll?)');
+  catalog.history.replaceAll(data.history);
+  catalog.reloadFromStorage();
+  await reloadDecks();
+  goHome();
+  toast('Sicherung geladen');
+}
+
+/* ---------- Google-Drive-Sicherung (2.3.0) ---------- */
+function fmtTime(ms){
+  const d = new Date(ms), p = n => String(n).padStart(2, '0');
+  return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '. ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function renderDrive(s){
+  const el = $('driveStatus'); if (!el) return;
+  let t;
+  if (!s.linked) t = 'nicht verbunden';
+  else if (s.decision === 'restore') t = 'In Drive liegt eine Sicherung. Auf „Aus Drive laden“ tippen, um sie zu übernehmen.';
+  else if (s.decision === 'choose') t = 'In Drive liegt schon eine Sicherung. Laden (ersetzt diesen Stand) oder diesen Stand sichern (ersetzt Drive)?';
+  else if (s.waitingPopup) t = 'Google-Fenster offen …';
+  else if (s.busy) t = 'sichere …';
+  else t = 'verbunden' + (s.lastBackupAt ? ' · zuletzt gesichert ' + fmtTime(s.lastBackupAt) : '') + (s.pending ? ' · Sicherung wartet auf Anmeldung (beim nächsten Tippen auf „Lernen“)' : '');
+  if (s.lastError) t += ' · ' + s.lastError;
+  el.textContent = t;
+  $('btnDriveConnect').hidden = s.linked && s.tokenValid && !s.lastError;
+  $('btnDriveConnect').textContent = s.linked ? 'Neu anmelden' : 'Mit Google Drive verbinden';
+  $('btnDriveRestore').hidden = !s.decision;
+  $('btnDriveKeep').hidden = s.decision !== 'choose';
+  $('btnDriveDisconnect').hidden = !s.linked;
+}
+const drive = createDriveSync({
+  getBackupText: backupText,
+  hasLocalData: () => hasLearningData(catalog.progress, catalog.history.data),
+  onChange: s => {
+    renderDrive(s);
+    if (s.decision){ const p = $('managePanel'); if (p) p.open = true; }
   }
 });
+$('btnDriveConnect').addEventListener('click', () => drive.connect());
+$('btnDriveRestore').addEventListener('click', async () => {
+  try { await drive.restoreFromDrive(applyBackupText); }
+  catch (err) { toast('Laden aus Drive fehlgeschlagen: ' + err.message, 6000); }
+});
+$('btnDriveKeep').addEventListener('click', () => drive.keepLocal());
+{
+  let armed = false;
+  $('btnDriveDisconnect').addEventListener('click', () => {
+    if (!armed){ armed = true; $('btnDriveDisconnect').textContent = 'Wirklich trennen?'; setTimeout(() => { armed = false; $('btnDriveDisconnect').textContent = 'Verbindung trennen'; }, 4000); return; }
+    armed = false; $('btnDriveDisconnect').textContent = 'Verbindung trennen';
+    drive.disconnect();
+  });
+}
+// Schlüssel läuft nach ~1 h ab: bei ohnehin getippten Knöpfen still erneuern
+for (const id of ['btnLernen', 'btnDoneBack', 'btnEinstufen']){
+  const b = $(id); if (b) b.addEventListener('click', () => drive.refreshFromGesture(), true);
+}
+// beim Verlassen/Wegwischen der App sichern
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') drive.backupNow(); });
 
 // Zurück-Taste (Android/Geste) führt aus jeder Ansicht zur Übersicht
 onBack(() => goHome());
@@ -141,7 +197,7 @@ async function boot(){
     (persisted ? 'Dauerhafte Speicherung ist aktiv.' : 'Tipp: Als App installiert ist der Speicher am sichersten.');
 }
 
-boot();
+boot().then(() => drive.init());
 registerServiceWorker().then(async () => {
   const v = await getSwVersion();
   $('versionNote').textContent = 'Version ' + (v || '–') + (isStandalone() ? ' · als App gestartet' : '');

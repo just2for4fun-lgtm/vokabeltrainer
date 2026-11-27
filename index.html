@@ -84,6 +84,15 @@
         </div>
         <p class="fineprint warn" id="backupHint" hidden>Die Sicherung ersetzt Fortschritt, Einstellungen und eigene Decks auf diesem Gerät. Zum Bestätigen nochmals auf den Knopf tippen.</p>
         <input type="file" id="fileBackup" accept=".json,application/json" hidden>
+        <div class="drive-box" id="driveBox">
+          <p class="fineprint"><b>Google-Drive-Sicherung</b> · <span id="driveStatus">nicht verbunden</span></p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-small" id="btnDriveConnect">Mit Google Drive verbinden</button>
+            <button type="button" class="btn btn-secondary btn-small" id="btnDriveRestore" hidden>Aus Drive laden</button>
+            <button type="button" class="btn btn-secondary btn-small" id="btnDriveKeep" hidden>Diesen Stand sichern</button>
+          </div>
+          <button type="button" class="linklike" id="btnDriveDisconnect" hidden>Verbindung trennen</button>
+        </div>
         <p class="fineprint" id="storageNote"></p>
         <p class="fineprint version" id="versionNote"></p>
       </div>
